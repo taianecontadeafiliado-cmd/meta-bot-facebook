@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: meta-bot-facebook
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: VERIFY_TOKEN
+        sync: false
+      - key: META_SYSTEM_TOKEN
+        sync: false
+      - key: BASE_URL_ES
+        value: https://es.myfashionlibrary.com/?s1=facebook&
+      - key: BASE_URL_EN
+        value: https://myfashionlibrary.com/?s1=facebook&
+      - key: DEFAULT_LANG
+        value: en
+      - key: DEFAULT_REGIAO
+        value: usa
+      - key: AUTO_SUBSCRIBE
+        value: "true"

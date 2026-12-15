@@ -1,0 +1,19 @@
+{
+  "name": "meta-bot",
+  "version": "1.0.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "subscribe": "node subscribe.js",
+    "ids": "node getIds.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "Robô de resposta automática para comentários e DM em Páginas do Facebook (Meta Graph API)",
+  "dependencies": {
+    "axios": "^1.19.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1"
+  }
+}
