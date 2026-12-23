@@ -1,7 +1,7 @@
 ﻿const express = require('express');
 const bodyParser = require('body-parser');
 const config = require('./config');
-const { addToQueue, getQueueLength, getQueueStats } = require('./queueManager');
+const { addToQueue, addInstagramToQueue, getQueueLength, getQueueStats } = require('./queueManager');
 const { loadPagesFromUniversalToken, subscribeAllPages } = require('./pageLoader');
 
 const app = express();
@@ -23,7 +23,7 @@ app.get('/fila', (req, res) => {
   });
 });
 
-// Rota para consultar quais páginas foram carregadas (sem expor tokens)
+// Rota para consultar quais páginas e contas IG foram carregadas (sem expor tokens)
 app.get('/paginas', (req, res) => {
   const lista = Object.entries(config.pages).map(([id, p]) => ({
     id,
@@ -32,10 +32,21 @@ app.get('/paginas', (req, res) => {
     regiao: p.regiao,
     linkParameter: p.linkParameter
   }));
+  const listaIg = Object.entries(config.instagramAccounts || {}).map(([id, ig]) => ({
+    id,
+    username: ig.username,
+    name: ig.name,
+    pageId: ig.pageId,
+    lang: ig.lang,
+    regiao: ig.regiao,
+    linkParameter: ig.linkParameter
+  }));
   res.json({
     status: 'online',
     total_paginas: lista.length,
     paginas: lista,
+    total_instagram: listaIg.length,
+    instagram: listaIg,
     timestamp: new Date().toISOString()
   });
 });
@@ -130,6 +141,34 @@ app.post('/webhook', (req, res) => {
     });
 
     // Retorna 200 OK rapidamente para o Facebook não achar que o servidor travou
+    res.status(200).send('EVENT_RECEIVED');
+  } else if (body.object === 'instagram') {
+    (body.entry || []).forEach(function(entry) {
+      const igId = entry.id;
+      if (entry.changes) {
+        entry.changes.forEach(function(change) {
+          if (change.field === 'comments' && change.value) {
+            const val = change.value;
+            const fromId = val.from && val.from.id ? String(val.from.id) : '';
+            // Ignora se for a própria conta do Instagram comentando/respondendo
+            if (fromId === String(igId)) return;
+
+            const commentId = val.id;
+            const mediaId = (val.media && val.media.id) || '';
+            const message = val.text ? String(val.text).toLowerCase() : '';
+
+            console.log(`[NOVO COMENTÁRIO IG] Conta: ${igId} | Mídia: ${mediaId} | Texto: "${message}"`);
+
+            const igCfg = config.instagramAccounts && config.instagramAccounts[igId];
+            const fallbackName = igCfg && igCfg.lang === 'es' ? 'hermosa' : igCfg && igCfg.lang === 'en' ? 'lovely' : 'linda';
+            const senderName = (val.from && val.from.username) || fallbackName;
+
+            addInstagramToQueue(igId, commentId, senderName, mediaId);
+          }
+        });
+      }
+    });
+
     res.status(200).send('EVENT_RECEIVED');
   } else {
     res.sendStatus(404);

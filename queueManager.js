@@ -1,4 +1,11 @@
-﻿const { sendDirectMessage, replyToComment, getPostDetails } = require('./facebookApi');
+﻿const {
+  sendDirectMessage,
+  replyToComment,
+  getPostDetails,
+  sendInstagramDirectMessage,
+  replyToInstagramComment,
+  getInstagramMediaDetails
+} = require('./facebookApi');
 const config = require('./config');
 const { logBotEvent } = require('./supabaseLogger');
 
@@ -79,6 +86,8 @@ function addToQueue(pageId, commentId, senderName, postId) {
   const state = getPageState(pageId);
   state.dmQueue.push({
     pageId,
+    stateKey: pageId,
+    platform: 'facebook',
     commentId,
     pageConfig,
     senderName,
@@ -89,6 +98,39 @@ function addToQueue(pageId, commentId, senderName, postId) {
   console.log(`[QUEUE ${pageConfig.name}] Novo comentário. DMs na fila: ${state.dmQueue.length}`);
 
   if (!state.dmRunning) runDmWorker(pageId);
+}
+
+/**
+ * Recebe um comentário novo do Instagram (chamado pelo webhook)
+ */
+function addInstagramToQueue(igId, commentId, senderName, mediaId) {
+  const igConfig = config.instagramAccounts && config.instagramAccounts[igId];
+  if (!igConfig) {
+    console.log(`[IG QUEUE] Comentário ignorado. Conta IG ${igId} não foi carregada ainda.`);
+    return;
+  }
+  if (alreadySeen(commentId)) {
+    console.log(`[IG QUEUE] Comentário IG ${commentId} já recebido antes. Ignorando duplicado.`);
+    return;
+  }
+
+  const stateKey = `ig_${igId}`;
+  const state = getPageState(stateKey);
+  state.dmQueue.push({
+    pageId: igConfig.pageId,
+    igId,
+    stateKey,
+    platform: 'instagram',
+    commentId,
+    pageConfig: igConfig,
+    senderName,
+    postId: mediaId,
+    receivedAt: Date.now()
+  });
+
+  console.log(`[IG QUEUE ${igConfig.name}] Novo comentário IG. DMs na fila: ${state.dmQueue.length}`);
+
+  if (!state.dmRunning) runDmWorker(stateKey);
 }
 
 /**
@@ -148,21 +190,30 @@ async function runDmWorker(pageId) {
   }
 }
 
-function formatBaseUrl(rawUrl) {
+function formatBaseUrl(rawUrl, platform = 'facebook') {
   if (!rawUrl) return '';
-  if (rawUrl.endsWith('&') || rawUrl.endsWith('?')) return rawUrl;
-  if (rawUrl.includes('s1=')) return `${rawUrl}&`;
-  const sep = rawUrl.includes('?') ? '&' : '?';
-  return `${rawUrl}${sep}s1=facebook&`;
+  let url = rawUrl;
+  if (platform === 'instagram') {
+    if (url.includes('s1=facebook')) {
+      url = url.replace(/s1=facebook/gi, 's1=instagram');
+    } else if (!url.includes('s1=')) {
+      const sep = url.includes('?') ? '&' : '?';
+      url = `${url}${sep}s1=instagram&`;
+    }
+  }
+  if (url.endsWith('&') || url.endsWith('?')) return url;
+  if (url.includes('s1=')) return `${url}&`;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}s1=${platform}&`;
 }
 
-function getPageCopyAndLocale(pageConfig) {
+function getPageCopyAndLocale(pageConfig, platform = 'facebook') {
   const lang = pageConfig.lang || 'pt';
   const regiao = pageConfig.regiao || (lang === 'es' ? 'latam' : lang === 'en' ? 'usa' : 'brasil');
   const langDefaults = (config.languages && config.languages[lang]) || {};
 
   const rawBaseUrl = pageConfig.baseUrl || langDefaults.baseUrl || config.baseUrl;
-  const baseUrl = formatBaseUrl(rawBaseUrl);
+  const baseUrl = formatBaseUrl(rawBaseUrl, platform);
   const messageText = pageConfig.messageText || langDefaults.messageText || config.messageText;
   const buttonTitle = pageConfig.buttonTitle || langDefaults.buttonTitle || config.buttonTitle;
 
@@ -170,13 +221,16 @@ function getPageCopyAndLocale(pageConfig) {
 }
 
 async function processDm(task, state) {
+  const isInstagram = task.platform === 'instagram';
   const name = task.pageConfig.name;
-  const { lang, regiao, baseUrl, messageText, buttonTitle } = getPageCopyAndLocale(task.pageConfig);
+  const { lang, regiao, baseUrl, messageText, buttonTitle } = getPageCopyAndLocale(task.pageConfig, task.platform || 'facebook');
   const waitedSec = Math.round((Date.now() - task.receivedAt) / 1000);
   console.log(`[DM ${name} (${lang.toUpperCase()})] Comentário: ${task.commentId} | Post: ${task.postId || 'N/A'} | Esperou ${waitedSec}s`);
 
   // Detalhes do vídeo (legenda e link) - fica em cache por post
-  const videoDetails = await getPostDetails(task.pageConfig.accessToken, task.postId);
+  const videoDetails = isInstagram
+    ? await getInstagramMediaDetails(task.pageConfig.accessToken, task.postId)
+    : await getPostDetails(task.pageConfig.accessToken, task.postId);
   const nowTs = Math.floor(Date.now() / 1000);
 
   // Link com rastreamento completo
@@ -188,14 +242,24 @@ async function processDm(task, state) {
     .replace(/\{\{first_name\}\}/gi, task.senderName)
     .replace(/\[first_name\]/gi, task.senderName);
 
-  const result = await sendDirectMessage(
-    task.pageConfig.accessToken,
-    task.commentId,
-    dynamicMessage,
-    buttonTitle,
-    finalLink,
-    lang
-  );
+  const result = isInstagram
+    ? await sendInstagramDirectMessage(
+        task.pageId,
+        task.pageConfig.accessToken,
+        task.commentId,
+        dynamicMessage,
+        buttonTitle,
+        finalLink,
+        lang
+      )
+    : await sendDirectMessage(
+        task.pageConfig.accessToken,
+        task.commentId,
+        dynamicMessage,
+        buttonTitle,
+        finalLink,
+        lang
+      );
 
   // Toda chamada conta para o limite da Meta, mesmo as recusadas
   const callTime = Date.now();
@@ -223,8 +287,9 @@ async function processDm(task, state) {
     }).catch(() => {});
 
     // Só responde publicamente se a DM realmente chegou
+    const replyKey = task.stateKey || task.pageId;
     state.replyQueue.push({ ...task, dmSentAt: Date.now() });
-    if (!state.replyRunning) runReplyWorker(task.pageId);
+    if (!state.replyRunning) runReplyWorker(replyKey);
     return;
   }
 
@@ -293,7 +358,9 @@ async function runReplyWorker(pageId) {
       }
 
       const lang = (task.pageConfig && task.pageConfig.lang) || 'pt';
-      const ok = await replyToComment(task.pageConfig.accessToken, task.commentId, lang);
+      const ok = task.platform === 'instagram'
+        ? await replyToInstagramComment(task.pageConfig.accessToken, task.commentId, lang)
+        : await replyToComment(task.pageConfig.accessToken, task.commentId, lang);
       if (ok) state.stats.repliesSent++;
 
       const delay = randomBetween(LIMITS.publicReplyDelay.min, LIMITS.publicReplyDelay.max);
@@ -321,7 +388,15 @@ function getQueueStats() {
   const result = {};
   for (const [pageId, state] of Object.entries(pageStates)) {
     pruneOldCalls(state);
-    const name = config.pages[pageId] ? config.pages[pageId].name : pageId;
+    let name = pageId;
+    if (pageId.startsWith('ig_')) {
+      const igId = pageId.slice(3);
+      name = (config.instagramAccounts && config.instagramAccounts[igId])
+        ? config.instagramAccounts[igId].name
+        : pageId;
+    } else if (config.pages[pageId]) {
+      name = config.pages[pageId].name;
+    }
     result[name] = {
       dms_na_fila: state.dmQueue.length,
       respostas_publicas_na_fila: state.replyQueue.length,
@@ -336,6 +411,7 @@ function getQueueStats() {
 
 module.exports = {
   addToQueue,
+  addInstagramToQueue,
   getQueueLength,
   getQueueStats
 };

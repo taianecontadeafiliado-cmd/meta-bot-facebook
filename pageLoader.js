@@ -62,7 +62,7 @@ async function loadPagesFromUniversalToken() {
   for (const { envName, token } of universalTokens) {
     let url = `${BASE_URL}/me/accounts`;
     let params = {
-      fields: 'id,name,access_token',
+      fields: 'id,name,access_token,instagram_business_account{id,username}',
       limit: 100,
       access_token: token
     };
@@ -98,12 +98,36 @@ async function loadPagesFromUniversalToken() {
           ...(existing.messageText ? { messageText: existing.messageText } : {}),
           ...(existing.buttonTitle ? { buttonTitle: existing.buttonTitle } : {})
         };
+
+        // Descobre automaticamente a conta do Instagram Business vinculada à Página
+        if (page.instagram_business_account && page.instagram_business_account.id) {
+          const ig = page.instagram_business_account;
+          const igSlug = slugifyPageName(ig.username || page.name, ig.id);
+          if (!config.instagramAccounts) config.instagramAccounts = {};
+          config.instagramAccounts[ig.id] = {
+            igId: ig.id,
+            username: ig.username || igSlug,
+            pageId: page.id,
+            name: ig.username ? `@${ig.username} (IG)` : `${existing.name || page.name} (IG)`,
+            accessToken: page.access_token,
+            linkParameter: `s3=${igSlug}`,
+            lang: existing.lang || defaultLang,
+            regiao: existing.regiao || defaultRegiao,
+            platform: 'instagram',
+            ...(existing.baseUrl ? { baseUrl: existing.baseUrl } : {}),
+            ...(existing.messageText ? { messageText: existing.messageText } : {}),
+            ...(existing.buttonTitle ? { buttonTitle: existing.buttonTitle } : {})
+          };
+        }
       }
 
       totalLoaded += discovered.length;
       console.log(`[PAGES] ✅ [${envName}] ${discovered.length} página(s) carregada(s):`);
       for (const page of discovered) {
-        console.log(`        • ${page.name} (ID: ${page.id})`);
+        const igInfo = page.instagram_business_account && page.instagram_business_account.id
+          ? ` | IG: @${page.instagram_business_account.username || page.instagram_business_account.id}`
+          : '';
+        console.log(`        • ${page.name} (ID: ${page.id})${igInfo}`);
       }
     } catch (err) {
       const fbMsg = err.response && err.response.data && err.response.data.error

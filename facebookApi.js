@@ -182,8 +182,114 @@ async function getPostDetails(pageToken, postId) {
   }
 }
 
+/**
+ * Envia uma mensagem privada (Direct) no Instagram em resposta a um comentário.
+ * Usa a Graph API oficial da Meta: POST /{pageId}/messages com recipient.comment_id.
+ */
+async function sendInstagramDirectMessage(pageId, pageToken, commentId, messageText, buttonTitle, linkUrl, lang = 'pt') {
+  const url = `${BASE_URL}/${pageId}/messages`;
+  let calls = 0;
+  try {
+    const label = lang === 'es' ? 'Accede aquí' : lang === 'en' ? 'Tap here' : 'Acesse aqui';
+    const payload = {
+      recipient: {
+        comment_id: commentId
+      },
+      message: {
+        text: `${messageText}\n\n${label}: ${linkUrl}`
+      }
+    };
+
+    calls++;
+    await axios.post(url, payload, {
+      params: { access_token: pageToken }
+    });
+    console.log(`[IG API] DM enviada com sucesso para o comentário IG: ${commentId}`);
+    return { ok: true, rateLimited: false, calls };
+  } catch (error) {
+    const err = describeError(error);
+    console.error(`[IG API ERROR] Falha ao enviar DM no Instagram:`, error.response ? JSON.stringify(error.response.data) : error.message);
+    return { ok: false, rateLimited: err.rateLimited, calls, errorCode: err.code, errorSubcode: err.subcode, errorMessage: err.message };
+  }
+}
+
+/**
+ * Responde publicamente um comentário no Instagram (POST /{commentId}/replies)
+ */
+async function replyToInstagramComment(pageToken, commentId, lang = 'pt') {
+  try {
+    const list = lang === 'es' ? repliesEs : lang === 'en' ? repliesEn : repliesPt;
+    const currentIndex = replyIndexByLang[lang] || 0;
+    const reply = list[currentIndex % list.length];
+    replyIndexByLang[lang] = (currentIndex + 1) % list.length;
+
+    const url = `${BASE_URL}/${commentId}/replies`;
+    await axios.post(url, { message: reply }, {
+      params: { access_token: pageToken }
+    });
+    console.log(`[IG API ${lang.toUpperCase()}] Comentário público IG respondido: "${reply}"`);
+    return true;
+  } catch (error) {
+    console.error(`[IG API ERROR] Falha ao responder comentário público IG:`, error.response ? JSON.stringify(error.response.data) : error.message);
+    return false;
+  }
+}
+
+const igMediaCache = {};
+
+/**
+ * Consulta legenda e permalink de um Reel/Post do Instagram na Graph API
+ */
+async function getInstagramMediaDetails(pageToken, mediaId) {
+  if (!mediaId) return { title: 'Reel IG Geral', slug: 'ig-reel', permalink: '' };
+  if (igMediaCache[mediaId]) return igMediaCache[mediaId];
+
+  try {
+    const url = `${BASE_URL}/${mediaId}`;
+    const res = await axios.get(url, {
+      params: {
+        access_token: pageToken,
+        fields: 'caption,permalink,timestamp'
+      }
+    });
+
+    const rawCaption = res.data.caption || `Reel IG ${mediaId}`;
+    const permalink = res.data.permalink || '';
+    const firstLine = rawCaption.split('\n')[0].trim().slice(0, 50);
+
+    const slug = firstLine
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^\w\s-]/gi, '')
+      .trim()
+      .replace(/\s+/g, '-')
+      .toLowerCase();
+
+    igMediaCache[mediaId] = {
+      title: firstLine,
+      slug: slug || `ig-${mediaId}`,
+      permalink
+    };
+
+    console.log(`[IG API] Detalhes do Reel obtidos: "${firstLine}" | Link: ${permalink}`);
+    return igMediaCache[mediaId];
+  } catch (error) {
+    console.warn(`[IG API WARN] Não foi possível carregar detalhes da mídia IG ${mediaId}:`, error.message);
+    const fallback = {
+      title: `Reel IG ${mediaId}`,
+      slug: `ig-${mediaId}`,
+      permalink: ''
+    };
+    igMediaCache[mediaId] = fallback;
+    return fallback;
+  }
+}
+
 module.exports = {
   sendDirectMessage,
   replyToComment,
-  getPostDetails
+  getPostDetails,
+  sendInstagramDirectMessage,
+  replyToInstagramComment,
+  getInstagramMediaDetails
 };

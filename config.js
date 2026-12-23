@@ -36,6 +36,10 @@ module.exports = {
     }
   },
 
+  // Contas do Instagram Business vinculadas às Páginas acima
+  // (carregadas automaticamente pelo META_SYSTEM_TOKEN ao iniciar o servidor)
+  instagramAccounts: {},
+
   // Limites e ritmo (valem SEPARADAMENTE para cada página)
   limits: {
     // DM (resposta privada ao comentário): sai na hora, até este máximo por hora POR PÁGINA.
@@ -64,24 +68,24 @@ module.exports = {
   // Use {{first_name}} onde quiser que apareça o primeiro nome de quem comentou.
   languages: {
     pt: {
-      baseUrl: process.env.BASE_URL_PT || "https://myfashionlibrary.com/?s1=facebook&",
+      baseUrl: process.env.BASE_URL_PT || "https://myfashionlibrary.com/pv?s1=facebook&",
       messageText: process.env.DM_MESSAGE_PT || "Oii, {{first_name}}! ✨\n\nColoque aqui a mensagem que você quer enviar no privado para quem comentou no seu post!\n\nÉ só tocar no botão abaixo 👇",
       buttonTitle: process.env.DM_BUTTON_PT || "QUERO VER"
     },
     es: {
-      baseUrl: process.env.BASE_URL_ES || "https://es.myfashionlibrary.com/?s1=facebook&",
+      baseUrl: process.env.BASE_URL_ES || "https://es.myfashionlibrary.com/pv?s1=facebook&",
       messageText: process.env.DM_MESSAGE_ES || "¡Hola, {{first_name}}! ✨\n\n¡Aquí te muestro cómo tener en tu celular looks perfectos para cada ocasión de tu vida — para que solo tengas que abrir, elegir a dónde vas y copiar un look ya listo!\n\nSolo toca el botón de abajo 👇",
       buttonTitle: process.env.DM_BUTTON_ES || "YO QUIERO"
     },
     en: {
-      baseUrl: process.env.BASE_URL_EN || "https://myfashionlibrary.com/?s1=facebook&",
+      baseUrl: process.env.BASE_URL_EN || "https://myfashionlibrary.com/pv?s1=facebook&",
       messageText: process.env.DM_MESSAGE_EN || "Hi, {{first_name}}! ✨\n\nHere I’ll show you how to have perfect outfits for every occasion in your life right on your phone — so all you have to do is open it, pick where you’re going, and copy a ready-to-wear outfit!\n\nJust tap the button below 👇",
       buttonTitle: process.env.DM_BUTTON_EN || "I WANT THIS"
     }
   },
 
   // Configurações Globais (fallback)
-  baseUrl: process.env.BASE_URL_EN || "https://myfashionlibrary.com/?s1=facebook&",
+  baseUrl: process.env.BASE_URL_EN || "https://myfashionlibrary.com/pv?s1=facebook&",
   messageText: process.env.DM_MESSAGE_EN || "Hi, {{first_name}}! ✨\n\nHere I’ll show you how to have perfect outfits for every occasion in your life right on your phone — so all you have to do is open it, pick where you’re going, and copy a ready-to-wear outfit!\n\nJust tap the button below 👇",
   buttonTitle: process.env.DM_BUTTON_EN || "I WANT THIS"
 };
