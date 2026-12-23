@@ -161,7 +161,7 @@ app.post('/webhook', (req, res) => {
 
             const igCfg = config.instagramAccounts && config.instagramAccounts[igId];
             const fallbackName = igCfg && igCfg.lang === 'es' ? 'hermosa' : igCfg && igCfg.lang === 'en' ? 'lovely' : 'linda';
-            const senderName = (val.from && val.from.username) || fallbackName;
+            const senderName = fallbackName;
 
             addInstagramToQueue(igId, commentId, senderName, mediaId);
           }

@@ -184,31 +184,110 @@ async function getPostDetails(pageToken, postId) {
 
 /**
  * Envia uma mensagem privada (Direct) no Instagram em resposta a um comentário.
- * Usa a Graph API oficial da Meta: POST /{pageId}/messages com recipient.comment_id.
+ * Tenta primeiro o botão clicável limpo (template_type: "button", igual ao Facebook),
+ * depois card com botão ("generic"), e só usa texto com link em último caso.
  */
 async function sendInstagramDirectMessage(pageId, pageToken, commentId, messageText, buttonTitle, linkUrl, lang = 'pt') {
   const url = `${BASE_URL}/${pageId}/messages`;
   let calls = 0;
+
+  // 1. Tenta template "button" (mensagem completa + botão clicável limpo, sem URL gigante!)
   try {
-    const label = lang === 'es' ? 'Accede aquí' : lang === 'en' ? 'Tap here' : 'Acesse aqui';
-    const payload = {
-      recipient: {
-        comment_id: commentId
-      },
+    const buttonPayload = {
+      recipient: { comment_id: commentId },
       message: {
-        text: `${messageText}\n\n${label}: ${linkUrl}`
+        attachment: {
+          type: 'template',
+          payload: {
+            template_type: 'button',
+            text: messageText,
+            buttons: [
+              {
+                type: 'web_url',
+                url: linkUrl,
+                title: buttonTitle
+              }
+            ]
+          }
+        }
       }
     };
-
     calls++;
-    await axios.post(url, payload, {
-      params: { access_token: pageToken }
-    });
-    console.log(`[IG API] DM enviada com sucesso para o comentário IG: ${commentId}`);
+    await axios.post(url, buttonPayload, { params: { access_token: pageToken } });
+    console.log(`[IG API] DM com BOTÃO enviada com sucesso para o comentário IG: ${commentId}`);
     return { ok: true, rateLimited: false, calls };
   } catch (error) {
     const err = describeError(error);
-    console.error(`[IG API ERROR] Falha ao enviar DM no Instagram:`, error.response ? JSON.stringify(error.response.data) : error.message);
+    console.warn(`[IG API] Template button recusado (${err.code}/${err.subcode}: ${err.message}). Tentando card generic...`);
+    if (err.rateLimited) {
+      return { ok: false, rateLimited: true, calls, errorCode: err.code, errorSubcode: err.subcode, errorMessage: err.message };
+    }
+  }
+
+  // 2. Tenta template "generic" (card limpo com botão clicável — 100% nativo do Instagram!)
+  try {
+    const cardTitle = lang === 'es'
+      ? '✨ Tus looks listos para copiar'
+      : lang === 'en'
+        ? '✨ Your ready-to-wear outfits'
+        : '✨ Seus looks prontos para copiar';
+    const cardSubtitle = lang === 'es'
+      ? 'Toca el botón de abajo para abrir tus ideas de looks 👇'
+      : lang === 'en'
+        ? 'Tap the button below to see your outfit ideas 👇'
+        : 'Toque no botão abaixo para ver seus looks 👇';
+
+    const genericPayload = {
+      recipient: { comment_id: commentId },
+      message: {
+        attachment: {
+          type: 'template',
+          payload: {
+            template_type: 'generic',
+            elements: [
+              {
+                title: cardTitle,
+                subtitle: cardSubtitle,
+                buttons: [
+                  {
+                    type: 'web_url',
+                    url: linkUrl,
+                    title: buttonTitle
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    };
+    calls++;
+    await axios.post(url, genericPayload, { params: { access_token: pageToken } });
+    console.log(`[IG API] DM com CARD + BOTÃO (generic) enviada com sucesso para: ${commentId}`);
+    return { ok: true, rateLimited: false, calls };
+  } catch (error) {
+    const err = describeError(error);
+    console.warn(`[IG API] Template generic recusado (${err.code}/${err.subcode}: ${err.message}). Tentando fallback texto...`);
+    if (err.rateLimited) {
+      return { ok: false, rateLimited: true, calls, errorCode: err.code, errorSubcode: err.subcode, errorMessage: err.message };
+    }
+  }
+
+  // 3. Último fallback: texto simples
+  try {
+    const label = lang === 'es' ? 'Accede aquí' : lang === 'en' ? 'Tap here' : 'Acesse aqui';
+    calls++;
+    await axios.post(url, {
+      recipient: { comment_id: commentId },
+      message: { text: `${messageText}\n\n${label}: ${linkUrl}` }
+    }, {
+      params: { access_token: pageToken }
+    });
+    console.log(`[IG API] DM (Fallback texto) enviada com sucesso para: ${commentId}`);
+    return { ok: true, rateLimited: false, calls };
+  } catch (error) {
+    const err = describeError(error);
+    console.error(`[IG API ERROR] Falha total ao enviar DM no Instagram:`, error.response ? JSON.stringify(error.response.data) : error.message);
     return { ok: false, rateLimited: err.rateLimited, calls, errorCode: err.code, errorSubcode: err.subcode, errorMessage: err.message };
   }
 }
