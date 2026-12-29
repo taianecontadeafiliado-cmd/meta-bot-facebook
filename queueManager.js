@@ -1,4 +1,4 @@
-﻿const {
+const {
   sendDirectMessage,
   replyToComment,
   getPostDetails,
@@ -213,17 +213,18 @@ function getPageCopyAndLocale(pageConfig, platform = 'facebook') {
   const langDefaults = (config.languages && config.languages[lang]) || {};
 
   const rawBaseUrl = pageConfig.baseUrl || langDefaults.baseUrl || config.baseUrl;
-  const baseUrl = formatBaseUrl(rawBaseUrl, platform);
+  const exactUrl = Boolean(pageConfig.exactUrl);
+  const baseUrl = exactUrl ? rawBaseUrl : formatBaseUrl(rawBaseUrl, platform);
   const messageText = pageConfig.messageText || langDefaults.messageText || config.messageText;
   const buttonTitle = pageConfig.buttonTitle || langDefaults.buttonTitle || config.buttonTitle;
 
-  return { lang, regiao, baseUrl, messageText, buttonTitle };
+  return { lang, regiao, baseUrl, exactUrl, messageText, buttonTitle };
 }
 
 async function processDm(task, state) {
   const isInstagram = task.platform === 'instagram';
   const name = task.pageConfig.name;
-  const { lang, regiao, baseUrl, messageText, buttonTitle } = getPageCopyAndLocale(task.pageConfig, task.platform || 'facebook');
+  const { lang, regiao, baseUrl, exactUrl, messageText, buttonTitle } = getPageCopyAndLocale(task.pageConfig, task.platform || 'facebook');
   const waitedSec = Math.round((Date.now() - task.receivedAt) / 1000);
   console.log(`[DM ${name} (${lang.toUpperCase()})] Comentário: ${task.commentId} | Post: ${task.postId || 'N/A'} | Esperou ${waitedSec}s`);
 
@@ -233,14 +234,14 @@ async function processDm(task, state) {
     : await getPostDetails(task.pageConfig.accessToken, task.postId);
   const nowTs = Math.floor(Date.now() / 1000);
 
-  // Link com rastreamento completo
+  // Link com rastreamento completo (ou URL exata para afiliados Amazon)
   const trackingParams = `s2=${encodeURIComponent(videoDetails.slug)}&vid=${encodeURIComponent(task.postId || '')}&vurl=${encodeURIComponent(videoDetails.permalink || '')}&t=${nowTs}&${task.pageConfig.linkParameter}`;
-  const finalLink = `${baseUrl}${trackingParams}`;
+  const finalLink = exactUrl ? baseUrl : `${baseUrl}${trackingParams}`;
 
   const dynamicMessage = messageText
-    .replace(/\[Nome\]/gi, task.senderName)
-    .replace(/\{\{first_name\}\}/gi, task.senderName)
-    .replace(/\[first_name\]/gi, task.senderName);
+    .replace(/\\[Nome\\]/gi, task.senderName)
+    .replace(/\\{\\{first_name\\}\\}/gi, task.senderName)
+    .replace(/\\[first_name\\]/gi, task.senderName);
 
   const result = isInstagram
     ? await sendInstagramDirectMessage(
