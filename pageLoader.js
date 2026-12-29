@@ -95,6 +95,7 @@ async function loadPagesFromUniversalToken() {
           lang: existing.lang || defaultLang,
           regiao: existing.regiao || defaultRegiao,
           ...(existing.baseUrl ? { baseUrl: existing.baseUrl } : {}),
+          ...(existing.exactUrl ? { exactUrl: true } : {}),
           ...(existing.messageText ? { messageText: existing.messageText } : {}),
           ...(existing.buttonTitle ? { buttonTitle: existing.buttonTitle } : {})
         };
@@ -115,6 +116,7 @@ async function loadPagesFromUniversalToken() {
             regiao: existing.regiao || defaultRegiao,
             platform: 'instagram',
             ...(existing.baseUrl ? { baseUrl: existing.baseUrl } : {}),
+            ...(existing.exactUrl ? { exactUrl: true } : {}),
             ...(existing.messageText ? { messageText: existing.messageText } : {}),
             ...(existing.buttonTitle ? { buttonTitle: existing.buttonTitle } : {})
           };
