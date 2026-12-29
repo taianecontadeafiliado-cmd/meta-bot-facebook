@@ -33,6 +33,16 @@ module.exports = {
       linkParameter: "s3=asimevisto",
       lang: "es",
       regiao: "latam"
+    },
+    "1475457575658524": {
+      name: "Home with Chloe",
+      linkParameter: "s3=homewithchloe",
+      lang: "en",
+      regiao: "usa",
+      exactUrl: true,
+      baseUrl: "https://www.amazon.com/shop/thebestpickguide/list/10NDRMEI07HMA?linkCode=spc&tag=taianemende07-20",
+      messageText: "Hi, {{first_name}}! ✨\n\nHere’s the link to all the Amazon kitchen & home finds from my videos — tap below to shop my curated list! 🤍\n\n#ad As an Amazon Associate I earn from qualifying purchases.",
+      buttonTitle: "SHOP ON AMAZON"
     }
   },
 
