@@ -239,9 +239,9 @@ async function processDm(task, state) {
   const finalLink = exactUrl ? baseUrl : `${baseUrl}${trackingParams}`;
 
   const dynamicMessage = messageText
-    .replace(/\\[Nome\\]/gi, task.senderName)
-    .replace(/\\{\\{first_name\\}\\}/gi, task.senderName)
-    .replace(/\\[first_name\\]/gi, task.senderName);
+    .replace(/\[Nome\]/gi, task.senderName || '')
+    .replace(/\{\{first_name\}\}/gi, task.senderName || '')
+    .replace(/\[first_name\]/gi, task.senderName || '');
 
   const result = isInstagram
     ? await sendInstagramDirectMessage(
