@@ -28,6 +28,12 @@ module.exports = {
       lang: "es",
       regiao: "latam"
     },
+        "1155260147669586": {
+      name: "Vestir Bien Hoy",
+      linkParameter: "s3=vestirbienhoy",
+      lang: "es",
+      regiao: "latam"
+    },
     "1376638282207953": {
       name: "Así Me Visto",
       linkParameter: "s3=asimevisto",
